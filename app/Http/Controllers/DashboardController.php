@@ -11,24 +11,27 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        // Mengambil total angka untuk kartu statistik
-        $totalBarang = Barang::count();
         $totalKategori = Kategori::count();
-
-        // Menghitung total jumlah barang yang masuk dan keluar sejauh ini
+        $totalBarang = Barang::count();
         $totalBarangMasuk = Persediaan::where('tipe', 'masuk')->sum('jumlah');
         $totalBarangKeluar = Persediaan::where('tipe', 'keluar')->sum('jumlah');
 
-        // Mengambil 5 aktivitas/transaksi paling baru untuk tabel riwayat singkat
+        // Ambil 5 riwayat transaksi terbaru
         $riwayatTerbaru = Persediaan::with('barang')->latest()->take(5)->get();
 
-        // Mengirim semua variabel data ke tampilan dashboard
+        // TAMBAHAN BARU: Ambil barang dengan stok tertinggi dan terendah
+        // (Pastikan ada data barang, jika tidak ada, kembalikan null agar tidak error)
+        $stokTertinggi = Barang::orderBy('stok', 'desc')->first();
+        $stokTerendah = Barang::orderBy('stok', 'asc')->first();
+
         return view('dashboard', compact(
-            'totalBarang',
             'totalKategori',
+            'totalBarang',
             'totalBarangMasuk',
             'totalBarangKeluar',
-            'riwayatTerbaru'
+            'riwayatTerbaru',
+            'stokTertinggi',
+            'stokTerendah'
         ));
     }
 }

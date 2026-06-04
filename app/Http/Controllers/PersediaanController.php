@@ -2,126 +2,145 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Persediaan;
 use App\Models\Barang;
+use App\Models\Kategori; // PASTIKAN INI ADA
+use App\Models\Persediaan;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Facades\DB;
 
 class PersediaanController extends Controller
 {
-    // 1. Menampilkan halaman persediaan + statistik + filter tab
     public function index(Request $request)
     {
-        $filter = $request->query('filter'); // null | 'masuk' | 'keluar'
+        $filter = $request->query('filter');
 
         $query = Persediaan::with('barang')->latest();
 
-        if (in_array($filter, ['masuk', 'keluar'])) {
+        if ($filter && in_array($filter, ['masuk', 'keluar'])) {
             $query->where('tipe', $filter);
         }
 
-        // Pakai paginate agar tombol pagination benar-benar berfungsi
-        $persediaan = $query->paginate(10)->withQueryString();
+        $persediaan = $query->paginate(10);
 
-        // Master barang untuk dropdown di modal
         $barang = Barang::all();
 
-        // Statistik untuk kartu di atas (otomatis dari data, bukan angka statis)
-        $barangMasuk      = (int) Persediaan::where('tipe', 'masuk')->sum('jumlah');
-        $barangKeluar     = (int) Persediaan::where('tipe', 'keluar')->sum('jumlah');
-        $stokTersedia     = $barangMasuk - $barangKeluar;
+        // INI TAMBAHANNYA: Ambil semua data Kategori
+        $kategori = Kategori::all();
+
+        // Data untuk kartu statistik
+        $barangMasuk = Persediaan::where('tipe', 'masuk')->sum('jumlah');
+        $barangKeluar = Persediaan::where('tipe', 'keluar')->sum('jumlah');
+        $stokTersedia = Barang::count();
         $aktivitasHariIni = Persediaan::whereDate('created_at', today())->count();
 
-        return view('persediaan.index', compact(
-            'persediaan',
-            'barang',
-            'filter',
-            'barangMasuk',
-            'barangKeluar',
-            'stokTersedia',
-            'aktivitasHariIni'
-        ));
+        // PASTIKAN $kategori DIKIRIM KE VIEW
+        return view('persediaan.index', compact('persediaan', 'barang', 'kategori', 'filter', 'barangMasuk', 'barangKeluar', 'stokTersedia', 'aktivitasHariIni'));
     }
 
-    // 2. Simpan transaksi + hitung stok akhir otomatis
     public function store(Request $request)
     {
+        // 1. Validasi
         $request->validate([
+            'barang_id'  => 'required|exists:barangs,id',
             'tipe'       => 'required|in:masuk,keluar',
-            // Memakai nama CLASS model, bukan nama tabel.
-            // Jadi tidak masalah tabelnya bernama "barang" atau "barangs".
-            'barang_id'  => 'required|exists:' . Barang::class . ',id',
-            'jumlah'     => 'required|integer|min:1',
+            'jumlah'     => 'required|numeric|min:1',
             'keterangan' => 'nullable|string',
         ]);
 
-        // Cari transaksi terakhir barang ini untuk tahu stok sebelumnya
-        $transaksiTerakhir = Persediaan::where('barang_id', $request->barang_id)
-            ->latest()
-            ->first();
+        try {
+            DB::beginTransaction();
 
-        $stokSebelumnya = $transaksiTerakhir ? $transaksiTerakhir->stok_akhir : 0;
+            $barang = Barang::findOrFail($request->barang_id);
 
-        $stokAkhir = $request->tipe === 'masuk'
-            ? $stokSebelumnya + $request->jumlah
-            : $stokSebelumnya - $request->jumlah;
-
-        Persediaan::create([
-            'tipe'       => $request->tipe,
-            'barang_id'  => $request->barang_id,
-            'jumlah'     => $request->jumlah,
-            'stok_akhir' => $stokAkhir,
-            'keterangan' => $request->keterangan,
-        ]);
-
-        return redirect()->route('persediaan.index')
-            ->with('success', 'Transaksi persediaan berhasil dicatat!');
-    }
-
-    // 3. Export ke CSV (bisa dibuka di Excel) -- tanpa package tambahan
-    public function export(): StreamedResponse
-    {
-        $persediaan = Persediaan::with('barang')->latest()->get();
-
-        $fileName = 'persediaan_' . now()->format('Ymd_His') . '.csv';
-
-        $headers = [
-            'Content-Type'        => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"$fileName\"",
-        ];
-
-        $callback = function () use ($persediaan) {
-            $handle = fopen('php://output', 'w');
-
-            // BOM UTF-8 supaya karakter Indonesia tidak rusak di Excel
-            fwrite($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
-
-            fputcsv($handle, ['Tanggal', 'Tipe', 'SKU', 'Nama Barang', 'Jumlah', 'Stok Akhir', 'Keterangan']);
-
-            foreach ($persediaan as $item) {
-                fputcsv($handle, [
-                    optional($item->created_at)->format('d-m-Y H:i'),
-                    $item->tipe,
-                    optional($item->barang)->sku ?? optional($item->barang)->kode_barang,
-                    optional($item->barang)->nama_barang ?? optional($item->barang)->nama,
-                    $item->jumlah,
-                    $item->stok_akhir,
-                    $item->keterangan,
-                ]);
+            // Validasi Stok Keluar
+            if ($request->tipe === 'keluar' && $barang->stok < $request->jumlah) {
+                return back()->with('error', 'Stok tidak mencukupi!');
             }
 
-            fclose($handle);
-        };
+            // Hitung Stok Akhir
+            $stokBaru = ($request->tipe === 'masuk')
+                        ? $barang->stok + $request->jumlah
+                        : $barang->stok - $request->jumlah;
 
-        return response()->stream($callback, 200, $headers);
+            // Simpan Riwayat
+            Persediaan::create([
+                'barang_id'  => $request->barang_id,
+                'tipe'       => $request->tipe,
+                'jumlah'     => $request->jumlah,
+                'stok_akhir' => $stokBaru,
+                'keterangan' => $request->keterangan,
+            ]);
+
+            // UPDATE STOK BARANG
+            DB::table('barangs')->where('id', $barang->id)->update(['stok' => $stokBaru]);
+
+            DB::commit();
+            return redirect()->route('persediaan.index')->with('success', 'Transaksi berhasil & stok diperbarui!');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Terjadi kesalahan sistem: ' . $e->getMessage());
+        }
     }
 
-    // 4. Hapus transaksi (tombol titik-tiga di kolom Aksi)
-    public function destroy(string $id)
+    public function destroy($id)
     {
-        Persediaan::findOrFail($id)->delete();
+        try {
+            DB::beginTransaction();
 
-        return redirect()->route('persediaan.index')
-            ->with('success', 'Transaksi berhasil dihapus!');
+            $persediaan = Persediaan::findOrFail($id);
+            $barang = Barang::findOrFail($persediaan->barang_id);
+
+            // Kembalikan Stok
+            $stokBaru = ($persediaan->tipe === 'masuk')
+                        ? $barang->stok - $persediaan->jumlah
+                        : $barang->stok + $persediaan->jumlah;
+
+            DB::table('barangs')->where('id', $barang->id)->update(['stok' => $stokBaru]);
+
+            $persediaan->delete();
+
+            DB::commit();
+            return redirect()->route('persediaan.index')->with('success', 'Riwayat dihapus & stok dikembalikan!');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus riwayat!');
+        }
+    }
+
+    public function export()
+    {
+        $headers = [
+            "Content-type" => "text/csv",
+            "Content-Disposition" => "attachment; filename=Laporan_Persediaan_" . date('Y-m-d') . ".csv",
+            "Pragma" => "no-cache",
+            "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
+            "Expires" => "0"
+        ];
+
+        $columns = ['Tanggal', 'Kode Barang', 'Nama Barang', 'Tipe Transaksi', 'Jumlah', 'Stok Akhir', 'Keterangan'];
+
+        $callback = function() use ($columns) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, $columns);
+
+            $persediaans = Persediaan::with('barang')->get();
+
+            foreach ($persediaans as $item) {
+                fputcsv($file, [
+                    $item->created_at->format('d-m-Y H:i'),
+                    $item->barang->sku ?? '-',
+                    $item->barang->nama_barang ?? '-',
+                    ucfirst($item->tipe),
+                    $item->jumlah,
+                    $item->stok_akhir,
+                    $item->keterangan
+                ]);
+            }
+            fclose($file);
+        };
+
+        return new \Symfony\Component\HttpFoundation\StreamedResponse($callback, 200, $headers);
     }
 }

@@ -2,15 +2,16 @@
     <div x-data="{ isDeleteModalOpen: false, deleteUrl: '' }">
 
         <x-slot name="header">
-            <div class="flex justify-between items-center">
+            <div class="w-full flex justify-between items-center">
                 <div>
                     <h2 class="font-bold text-2xl text-gray-800 leading-tight">
                         Daftar Barang
                     </h2>
                     <p class="text-sm text-gray-500 mt-1">Kelola data master barang inventaris Anda.</p>
                 </div>
-                <a href="{{ route('barang.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors inline-block">
-                    + Tambah Barang
+                <a href="{{ route('barang.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2.5 px-4 rounded-lg shadow-sm transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                    Tambah Barang
                 </a>
             </div>
         </x-slot>
@@ -33,35 +34,51 @@
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-gray-50 text-xs text-gray-500 uppercase tracking-wider border-b border-gray-200">
-                                    <th class="px-6 py-4 font-bold">SKU / Kode</th>
-                                    <th class="px-6 py-4 font-bold">Nama Barang</th>
-                                    <th class="px-6 py-4 font-bold">Kategori ID</th>
-                                    <th class="px-6 py-4 font-bold">Harga</th>
+                                    <th class="px-6 py-4 font-bold text-left">Nama Barang</th>
+                                    <th class="px-6 py-4 font-bold text-center">Kategori</th>
+                                    <th class="px-6 py-4 font-bold text-center">Stok</th>
                                     <th class="px-6 py-4 font-bold text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="text-sm divide-y divide-gray-100">
                                 @forelse($barang as $item)
                                 <tr class="hover:bg-gray-50 transition-colors">
-                                    <td class="px-6 py-4 text-blue-600 font-semibold">{{ $item->sku ?? $item->kode_barang ?? '-' }}</td>
-                                    <td class="px-6 py-4 font-bold text-gray-800">{{ $item->nama_barang ?? $item->nama ?? '-' }}</td>
-                                    <td class="px-6 py-4 text-gray-600">{{ $item->kategori_id ?? '-' }}</td>
-                                    <td class="px-6 py-4 text-gray-800 font-medium">Rp {{ number_format($item->harga ?? 0, 0, ',', '.') }}</td>
-                                    <td class="px-6 py-4 text-right font-semibold flex justify-end gap-4">
 
-                                        <a href="{{ route('barang.edit', $item->id) }}" class="text-blue-600 hover:text-blue-800 mt-1">Edit</a>
+                                    <td class="px-6 py-4 font-bold text-gray-800 text-left">
+                                        {{ $item->nama_barang ?? '-' }}
+                                    </td>
 
-                                        <button type="button"
-                                                @click="isDeleteModalOpen = true; deleteUrl = '{{ route('barang.destroy', $item->id) }}'"
-                                                class="text-red-500 hover:text-red-700 font-semibold mt-1">
-                                            Delete
-                                        </button>
+                                    <td class="px-6 py-4 text-gray-600 text-center">
+                                        {{ $item->kategori->nama_kategori ?? $item->kategori->nama ?? $item->kategori_id ?? '-' }}
+                                    </td>
 
+                                    <td class="px-6 py-4 text-center">
+                                        @if($item->stok <= $item->stok_minimum)
+                                            <span class="inline-flex items-center justify-center px-3 py-1 bg-red-100 text-red-700 text-xs font-extrabold rounded-full border border-red-200">
+                                                {{ $item->stok }} Unit
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center justify-center px-3 py-1 bg-green-50 text-green-700 text-xs font-extrabold rounded-full border border-green-200">
+                                                {{ $item->stok }} Unit
+                                            </span>
+                                        @endif
+                                    </td>
+
+                                    <td class="px-6 py-4 text-right font-semibold">
+                                        <div class="flex justify-end gap-4 items-center">
+                                            <a href="{{ route('barang.edit', $item->id) }}" class="text-blue-600 hover:text-blue-800">Edit</a>
+
+                                            <button type="button"
+                                                    @click="isDeleteModalOpen = true; deleteUrl = '{{ route('barang.destroy', $item->id) }}'"
+                                                    class="text-red-500 hover:text-red-700 font-semibold">
+                                                Delete
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                                    <td colspan="4" class="px-6 py-8 text-center text-gray-500">
                                         Belum ada data barang. Silakan tambah barang baru.
                                     </td>
                                 </tr>

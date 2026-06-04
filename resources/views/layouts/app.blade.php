@@ -7,26 +7,39 @@
 
         <title>{{ config('app.name', 'ElectroStock') }}</title>
 
+        <!-- Fonts -->
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
+
+        <!-- Scripts (Vite) -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans antialiased text-gray-800 bg-slate-50 flex h-screen overflow-hidden">
+    <body class="font-sans antialiased bg-gray-50 text-gray-900">
 
-        @include('layouts.navigation')
+        <div class="min-h-screen flex">
 
-        <main class="flex-1 flex flex-col h-screen overflow-hidden">
+            <!-- 1. Memanggil komponen Sidebar yang baru dibuat -->
+            @include('layouts.sidebar')
 
-            @isset($header)
-                <header class="bg-white border-b border-gray-200 flex-shrink-0">
-                    <div class="max-w-7xl mx-auto py-5 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
-                </header>
-            @endisset
+            <!-- 2. Area Konten Utama (Diberi margin kiri 64 agar tidak tertutup sidebar) -->
+            <div class="flex-1 md:ml-64 flex flex-col min-h-screen transition-all duration-300">
 
-            <div class="flex-1 overflow-y-auto">
-                {{ $slot }}
+                <!-- Header Halaman -->
+                @if (isset($header))
+                    <header class="bg-white border-b border-gray-200">
+                        <div class="max-w-7xl mx-auto py-5 px-4 sm:px-6 lg:px-8 h-[72px] flex items-center">
+                            {{ $header }}
+                        </div>
+                    </header>
+                @endif
+
+                <!-- Isi Konten -->
+                <main class="flex-1">
+                    {{ $slot }}
+                </main>
+
             </div>
+        </div>
 
-        </main>
     </body>
 </html>

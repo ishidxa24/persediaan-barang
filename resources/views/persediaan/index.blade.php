@@ -1,7 +1,7 @@
 <x-app-layout>
 
     <x-slot name="header">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="w-full flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
                 <h2 class="font-bold text-2xl text-gray-800 leading-tight">Persediaan Barang</h2>
                 <p class="text-sm text-gray-500 mt-1">Kelola dan pantau arus barang masuk dan keluar secara real-time.</p>
@@ -31,6 +31,12 @@
                 </div>
             @endif
 
+            @if(session('error'))
+                <div id="errorAlert" class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg" role="alert">
+                    <span class="font-semibold">{{ session('error') }}</span>
+                </div>
+            @endif
+
             {{-- KARTU STATISTIK --}}
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex items-center gap-4">
@@ -43,7 +49,6 @@
                             <p class="text-xl font-bold text-gray-800">{{ number_format($barangMasuk) }}</p>
                             <p class="text-xs text-gray-500 font-medium">Unit</p>
                         </div>
-                        <p class="text-[10px] font-bold text-green-500 mt-0.5">+12% vs bln lalu</p>
                     </div>
                 </div>
 
@@ -57,7 +62,6 @@
                             <p class="text-xl font-bold text-gray-800">{{ number_format($barangKeluar) }}</p>
                             <p class="text-xs text-gray-500 font-medium">Unit</p>
                         </div>
-                        <p class="text-[10px] font-bold text-red-500 mt-0.5">-5% vs bln lalu</p>
                     </div>
                 </div>
 
@@ -109,7 +113,7 @@
                             <tr class="bg-gray-50 text-[11px] text-gray-500 uppercase tracking-wider border-b border-gray-200">
                                 <th class="px-5 py-4 font-bold">Tanggal &amp; Waktu</th>
                                 <th class="px-5 py-4 font-bold text-center">Tipe</th>
-                                <th class="px-5 py-4 font-bold">SKU / Nama Barang</th>
+                                <th class="px-5 py-4 font-bold">Nama Barang</th>
                                 <th class="px-5 py-4 font-bold text-center">Jumlah</th>
                                 <th class="px-5 py-4 font-bold">Operator</th>
                                 <th class="px-5 py-4 font-bold text-center">Aksi</th>
@@ -118,7 +122,6 @@
                         <tbody class="text-sm divide-y divide-gray-100">
                             @forelse($persediaan as $item)
                                 @php
-                                    $sku = $item->barang->sku ?? $item->barang->kode_barang ?? '-';
                                     $namaBarang = $item->barang->nama_barang ?? $item->barang->nama ?? 'Barang tidak ditemukan';
                                     $operator = $item->keterangan ?: 'System';
                                     $initials = \Illuminate\Support\Str::upper(
@@ -138,8 +141,7 @@
                                         @endif
                                     </td>
                                     <td class="px-5 py-4">
-                                        <p class="font-bold text-blue-600">{{ $sku }}</p>
-                                        <p class="text-gray-700">{{ $namaBarang }}</p>
+                                        <p class="font-bold text-gray-800">{{ $namaBarang }}</p>
                                     </td>
                                     <td class="px-5 py-4 text-center font-extrabold {{ $item->tipe === 'masuk' ? 'text-green-600' : 'text-red-600' }}">
                                         {{ $item->tipe === 'masuk' ? '+' : '-' }}{{ $item->jumlah }}
@@ -188,11 +190,10 @@
         <span class="font-bold text-sm">Cek Stok Rendah</span>
     </button>
 
-    {{-- PANEL MONITOR STOK RENDAH (Disembunyikan secara default menggunakan 'hidden') --}}
+    {{-- PANEL MONITOR STOK RENDAH --}}
     <div id="stockMonitorPanel" class="hidden fixed bottom-6 right-6 lg:w-80 max-w-[calc(100vw-3rem)] z-50">
         <div class="bg-[#111827] rounded-xl shadow-2xl p-6 relative border border-gray-700">
 
-            {{-- Tombol Tutup (X) --}}
             <button onclick="toggleStockMonitor()" class="absolute top-4 right-4 text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 p-1.5 rounded-lg transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
@@ -201,118 +202,55 @@
             <p class="text-xs text-gray-400 mb-5 leading-relaxed">Segera buat pesanan untuk barang berikut untuk menghindari kehabisan stok.</p>
 
             <div class="space-y-3 mb-6 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
-                <div class="bg-gray-800 border border-gray-700 rounded-lg p-3 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded bg-gray-700 text-gray-300 text-xs font-bold flex items-center justify-center">BT</div>
-                        <div>
-                            <p class="text-sm font-bold text-gray-100">Logitech MX Master 3S</p>
-                            <p class="text-[10px] text-gray-400">Tersisa: 2 Unit</p>
+                @foreach($barang as $b)
+                    @if($b->stok <= $b->stok_minimum)
+                        <div class="bg-gray-800 border border-gray-700 rounded-lg p-3 flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded bg-gray-700 text-gray-300 text-xs font-bold flex items-center justify-center">
+                                    {{ substr($b->nama_barang, 0, 2) }}
+                                </div>
+                                <div>
+                                    <p class="text-sm font-bold text-gray-100">{{ $b->nama_barang }}</p>
+                                    <p class="text-[10px] text-gray-400">Tersisa: {{ $b->stok }} Unit</p>
+                                </div>
+                            </div>
+                            <svg class="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                         </div>
-                    </div>
-                    <svg class="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                </div>
-
-                <div class="bg-gray-800 border border-gray-700 rounded-lg p-3 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded bg-gray-700 text-gray-300 text-xs font-bold flex items-center justify-center">MN</div>
-                        <div>
-                            <p class="text-sm font-bold text-gray-100">Dell UltraSharp 27" 4K</p>
-                            <p class="text-[10px] text-gray-400">Tersisa: 1 Unit</p>
-                        </div>
-                    </div>
-                    <svg class="w-5 h-5 text-red-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-                </div>
+                    @endif
+                @endforeach
             </div>
 
-            <button type="button" class="w-full bg-[#dbeafe] hover:bg-blue-200 text-blue-900 text-sm font-bold py-3 rounded-lg transition-colors">
+            <a href="{{ route('barang.index') }}" class="block text-center w-full bg-[#dbeafe] hover:bg-blue-200 text-blue-900 text-sm font-bold py-3 rounded-lg transition-colors">
                 Buka Manajemen Stok
-            </button>
+            </a>
         </div>
     </div>
 
-    {{-- MODAL TRANSAKSI (vanilla JS) --}}
-    <div id="transaksiModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
-        <div class="fixed inset-0 bg-gray-900 bg-opacity-50 backdrop-blur-sm" onclick="closeTransaksiModal()"></div>
-
-        <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-lg border border-gray-100">
-            <form method="POST" action="{{ route('persediaan.store') }}">
-                @csrf
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <h3 class="text-xl font-bold text-gray-900 mb-5">Catat Transaksi Persediaan</h3>
-
-                    <div class="mb-4">
-                        <label class="block text-gray-700 text-sm font-bold mb-2">Jenis Transaksi</label>
-                        <select name="tipe" required class="shadow-sm border-gray-300 rounded-lg w-full focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">-- Pilih Jenis Transaksi --</option>
-                            <option value="masuk">Masuk (Stok Bertambah)</option>
-                            <option value="keluar">Keluar (Stok Berkurang)</option>
-                        </select>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="block text-gray-700 text-sm font-bold mb-2">Pilih Barang</label>
-                        <select name="barang_id" required class="shadow-sm border-gray-300 rounded-lg w-full focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">-- Pilih Barang --</option>
-                            @foreach($barang as $item)
-                                <option value="{{ $item->id }}">[{{ $item->sku ?? $item->kode_barang }}] - {{ $item->nama_barang ?? $item->nama }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="block text-gray-700 text-sm font-bold mb-2">Jumlah (Qty)</label>
-                        <input type="number" name="jumlah" required min="1" placeholder="Masukkan jumlah..." class="shadow-sm border-gray-300 rounded-lg w-full focus:ring-blue-500 focus:border-blue-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-gray-700 text-sm font-bold mb-2">Keterangan / Operator</label>
-                        <textarea name="keterangan" rows="2" placeholder="Contoh: Budi Santoso" class="shadow-sm border-gray-300 rounded-lg w-full focus:ring-blue-500 focus:border-blue-500"></textarea>
-                    </div>
-                </div>
-
-                <div class="bg-gray-50 px-4 py-4 sm:px-6 flex justify-end gap-3 border-t border-gray-100">
-                    <button type="button" onclick="closeTransaksiModal()" class="inline-flex justify-center rounded-lg border border-gray-300 px-4 py-2.5 bg-white text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors">Batal</button>
-                    <button type="submit" class="inline-flex justify-center rounded-lg border border-transparent px-5 py-2.5 bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 shadow-sm transition-colors">Simpan Transaksi</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    {{-- MEMANGGIL FILE MODAL TRANSAKSI --}}
+    @include('persediaan.modal-transaksi')
 
     <script>
-        // JS Untuk Modal Transaksi
-        const transaksiModal = document.getElementById('transaksiModal');
-
-        function openTransaksiModal() {
-            transaksiModal.classList.remove('hidden');
-            transaksiModal.classList.add('flex');
-        }
-        function closeTransaksiModal() {
-            transaksiModal.classList.add('hidden');
-            transaksiModal.classList.remove('flex');
-        }
-
         // JS Untuk Toggle Panel Monitor Stok Rendah
         const stockPanel = document.getElementById('stockMonitorPanel');
         const floatingBtn = document.getElementById('floatingStockBtn');
 
         function toggleStockMonitor() {
             if (stockPanel.classList.contains('hidden')) {
-                // Tampilkan Panel, Sembunyikan Tombol Floating
                 stockPanel.classList.remove('hidden');
                 floatingBtn.classList.add('hidden');
             } else {
-                // Sembunyikan Panel, Tampilkan Tombol Floating
                 stockPanel.classList.add('hidden');
                 floatingBtn.classList.remove('hidden');
             }
         }
 
         const pAlert = document.getElementById('successAlert');
+        const errAlert = document.getElementById('errorAlert');
         if (pAlert) setTimeout(function () { pAlert.style.display = 'none'; }, 4000);
+        if (errAlert) setTimeout(function () { errAlert.style.display = 'none'; }, 5000);
     </script>
 
     <style>
-        /* CSS khusus untuk mempercantik scrollbar jika isi stok rendah mulai banyak */
         .custom-scrollbar::-webkit-scrollbar {
             width: 4px;
         }

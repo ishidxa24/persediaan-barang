@@ -1,7 +1,7 @@
 <x-app-layout>
 
     <x-slot name="header">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="w-full flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
                 <h2 class="font-bold text-2xl text-gray-800 leading-tight">Kategori Barang</h2>
                 <p class="text-sm text-gray-500 mt-1">Kelola pengelompokan barang berdasarkan kategori.</p>
@@ -39,17 +39,17 @@
                             @forelse($kategori as $index => $k)
                                 <tr class="hover:bg-gray-50 transition-colors">
                                     <td class="px-5 py-4 text-center text-gray-500 font-medium">{{ $index + 1 }}</td>
-                                    <td class="px-5 py-4 font-bold text-gray-800">{{ $k->nama_kategori }}</td>
+                                    <td class="px-5 py-4 font-bold text-gray-800">{{ $k->nama_kategori ?? $k->nama }}</td>
                                     <td class="px-5 py-4 text-gray-600">{{ $k->deskripsi ?: '-' }}</td>
                                     <td class="px-5 py-4 text-center">
-                                        <span class="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">{{ $k->barang_count }} barang</span>
+                                        <span class="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">{{ $k->barang_count ?? 0 }} barang</span>
                                     </td>
                                     <td class="px-5 py-4 text-center">
                                         <div class="flex items-center justify-center gap-2">
                                             <button type="button"
                                                     class="edit-kategori-btn text-blue-600 hover:text-blue-800 text-xs font-bold"
                                                     data-id="{{ $k->id }}"
-                                                    data-nama="{{ e($k->nama_kategori) }}"
+                                                    data-nama="{{ e($k->nama_kategori ?? $k->nama) }}"
                                                     data-deskripsi="{{ e($k->deskripsi) }}">Edit</button>
                                             <span class="text-gray-300">|</span>
                                             <form method="POST" action="{{ route('kategori.destroy', $k->id) }}"
