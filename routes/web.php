@@ -4,16 +4,20 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\BarangController;
 use App\Http\Controllers\PersediaanController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
+// UBAH DISINI: Saat web dibuka, langsung otomatis diarahkan ke halaman Login
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('login');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+// Halaman Dashboard
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
+// Semua rute di dalam grup ini WAJIB LOGIN ('auth')
 Route::middleware('auth')->group(function () {
 
     // Kategori (hanya index, store, update, destroy — formnya pakai modal)
